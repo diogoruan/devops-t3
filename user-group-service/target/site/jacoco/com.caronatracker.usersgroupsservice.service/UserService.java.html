@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UserService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">users-groups-service</a> &gt; <a href="index.source.html" class="el_package">com.caronatracker.usersgroupsservice.service</a> &gt; <span class="el_source">UserService.java</span></div><h1>UserService.java</h1><pre class="source lang-java linenums">package com.caronatracker.usersgroupsservice.service;
+
+import com.caronatracker.usersgroupsservice.dto.CnhRequest;
+import com.caronatracker.usersgroupsservice.dto.UserRequest;
+import com.caronatracker.usersgroupsservice.dto.UserResponse;
+import com.caronatracker.usersgroupsservice.entity.User;
+import com.caronatracker.usersgroupsservice.exception.EntityNotFoundException;
+import com.caronatracker.usersgroupsservice.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class UserService {
+
+    private final UserRepository userRepository;
+
+    public UserResponse createUser(UserRequest request) {
+<span class="fc bfc" id="L24" title="All 2 branches covered.">        if (userRepository.findByEmail(request.email()).isPresent()) {</span>
+<span class="fc" id="L25">            throw new IllegalStateException(&quot;E-mail já cadastrado: &quot; + request.email());</span>
+        }
+<span class="fc" id="L27">        User user = new User();</span>
+<span class="fc" id="L28">        user.setAuthUserId(request.authUserId());</span>
+<span class="fc" id="L29">        user.setName(request.name());</span>
+<span class="fc" id="L30">        user.setEmail(request.email());</span>
+<span class="fc" id="L31">        user.setPhone(request.phone());</span>
+<span class="fc" id="L32">        return toResponse(userRepository.save(user));</span>
+    }
+
+    @Transactional(readOnly = true)
+    public UserResponse getUser(UUID id) {
+<span class="nc" id="L37">        return toResponse(findById(id));</span>
+    }
+
+    @Transactional(readOnly = true)
+    public UserResponse getUserByEmail(String email) {
+<span class="fc" id="L42">        return toResponse(findByEmail(email));</span>
+    }
+
+    public UserResponse updateUser(UUID id, UserRequest request) {
+<span class="nc" id="L46">        User user = findById(id);</span>
+<span class="nc" id="L47">        user.setName(request.name());</span>
+<span class="nc" id="L48">        user.setPhone(request.phone());</span>
+<span class="nc" id="L49">        return toResponse(userRepository.save(user));</span>
+    }
+
+    public UserResponse updateCnh(UUID id, CnhRequest request) {
+<span class="pc bpc" id="L53" title="1 of 4 branches missed.">        if (request.cnhNumber() == null || request.cnhNumber().isBlank()) {</span>
+<span class="fc" id="L54">            throw new IllegalArgumentException(&quot;cnhNumber é obrigatório&quot;);</span>
+        }
+<span class="pc bpc" id="L56" title="1 of 2 branches missed.">        if (request.cnhExpiry() == null) {</span>
+<span class="nc" id="L57">            throw new IllegalArgumentException(&quot;cnhExpiry é obrigatório&quot;);</span>
+        }
+<span class="fc bfc" id="L59" title="All 2 branches covered.">        if (request.cnhExpiry().isBefore(LocalDate.now())) {</span>
+<span class="fc" id="L60">            throw new IllegalArgumentException(&quot;CNH vencida: cnhExpiry não pode ser anterior à data atual&quot;);</span>
+        }
+<span class="fc" id="L62">        User user = findById(id);</span>
+<span class="fc" id="L63">        user.setCnhNumber(request.cnhNumber());</span>
+<span class="fc" id="L64">        user.setCnhExpiry(request.cnhExpiry());</span>
+<span class="fc" id="L65">        user.setHasCnh(true);</span>
+<span class="fc" id="L66">        return toResponse(userRepository.save(user));</span>
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isValidDriver(UUID userId) {
+<span class="fc" id="L71">        User user = findById(userId);</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        return Boolean.TRUE.equals(user.getHasCnh())</span>
+<span class="pc bpc" id="L73" title="1 of 2 branches missed.">                &amp;&amp; user.getCnhExpiry() != null</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">                &amp;&amp; !user.getCnhExpiry().isBefore(LocalDate.now());</span>
+    }
+
+    @Transactional(readOnly = true)
+    public User findById(UUID id) {
+<span class="fc" id="L79">        return userRepository.findById(id)</span>
+<span class="pc" id="L80">                .orElseThrow(() -&gt; new EntityNotFoundException(&quot;Usuário não encontrado: &quot; + id));</span>
+    }
+
+    @Transactional(readOnly = true)
+    public User findByEmail(String email) {
+<span class="fc" id="L85">        return userRepository.findByEmail(email)</span>
+<span class="fc" id="L86">                .orElseThrow(() -&gt; new EntityNotFoundException(&quot;Usuário não encontrado para e-mail: &quot; + email));</span>
+    }
+
+    private UserResponse toResponse(User user) {
+<span class="fc" id="L90">        return new UserResponse(</span>
+<span class="fc" id="L91">                user.getId(),</span>
+<span class="fc" id="L92">                user.getAuthUserId(),</span>
+<span class="fc" id="L93">                user.getName(),</span>
+<span class="fc" id="L94">                user.getEmail(),</span>
+<span class="fc" id="L95">                user.getPhone(),</span>
+<span class="fc" id="L96">                user.getHasCnh(),</span>
+<span class="fc" id="L97">                user.getCnhNumber(),</span>
+<span class="fc" id="L98">                user.getCnhExpiry(),</span>
+<span class="fc" id="L99">                user.getCreatedAt()</span>
+        );
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

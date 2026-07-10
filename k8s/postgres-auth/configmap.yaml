@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-auth-config
+  namespace: fuelsplit
+data:
+  POSTGRES_DB: authdb
+  POSTGRES_USER: auth_user

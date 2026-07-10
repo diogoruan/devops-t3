@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GroupService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">users-groups-service</a> &gt; <a href="index.source.html" class="el_package">com.caronatracker.usersgroupsservice.service</a> &gt; <span class="el_source">GroupService.java</span></div><h1>GroupService.java</h1><pre class="source lang-java linenums">package com.caronatracker.usersgroupsservice.service;
+
+import com.caronatracker.usersgroupsservice.dto.GroupRequest;
+import com.caronatracker.usersgroupsservice.dto.GroupResponse;
+import com.caronatracker.usersgroupsservice.dto.MemberBalanceResponse;
+import com.caronatracker.usersgroupsservice.entity.Group;
+import com.caronatracker.usersgroupsservice.entity.GroupMember;
+import com.caronatracker.usersgroupsservice.entity.MemberRole;
+import com.caronatracker.usersgroupsservice.entity.Vehicle;
+import com.caronatracker.usersgroupsservice.exception.AccessDeniedException;
+import com.caronatracker.usersgroupsservice.exception.EntityNotFoundException;
+import com.caronatracker.usersgroupsservice.repository.GroupMemberRepository;
+import com.caronatracker.usersgroupsservice.repository.GroupRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class GroupService {
+
+    private final GroupRepository groupRepository;
+    private final GroupMemberRepository groupMemberRepository;
+    private final UserService userService;
+    private final VehicleService vehicleService;
+
+    public GroupResponse createGroup(UUID ownerId, GroupRequest request) {
+<span class="nc" id="L32">        var owner = userService.findById(ownerId);</span>
+<span class="nc" id="L33">        Group group = new Group();</span>
+<span class="nc" id="L34">        group.setOwner(owner);</span>
+<span class="nc" id="L35">        group.setName(request.name());</span>
+<span class="nc" id="L36">        group.setBaseDistanceKm(request.baseDistanceKm());</span>
+<span class="nc" id="L37">        group.setFuelPricePerLiter(request.fuelPricePerLiter());</span>
+<span class="nc" id="L38">        group = groupRepository.save(group);</span>
+
+<span class="nc" id="L40">        GroupMember ownerMember = new GroupMember();</span>
+<span class="nc" id="L41">        ownerMember.setGroup(group);</span>
+<span class="nc" id="L42">        ownerMember.setUser(owner);</span>
+<span class="nc" id="L43">        ownerMember.setRole(MemberRole.OWNER);</span>
+<span class="nc" id="L44">        groupMemberRepository.save(ownerMember);</span>
+
+<span class="nc" id="L46">        List&lt;GroupMember&gt; members = groupMemberRepository.findByGroupId(group.getId());</span>
+<span class="nc" id="L47">        return toResponse(group, members);</span>
+    }
+
+    @Transactional(readOnly = true)
+    public GroupResponse getGroup(UUID groupId, UUID currentUserId) {
+<span class="nc" id="L52">        Group group = findById(groupId);</span>
+<span class="nc bnc" id="L53" title="All 2 branches missed.">        if (!groupMemberRepository.existsByGroupIdAndUserId(groupId, currentUserId)) {</span>
+<span class="nc" id="L54">            throw new AccessDeniedException(&quot;Você não é membro deste grupo&quot;);</span>
+        }
+<span class="nc" id="L56">        List&lt;GroupMember&gt; members = groupMemberRepository.findByGroupId(groupId);</span>
+<span class="nc" id="L57">        return toResponse(group, members);</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;GroupResponse&gt; getGroupsForUser(UUID userId) {
+<span class="nc" id="L62">        return groupMemberRepository.findByUserId(userId).stream()</span>
+<span class="nc" id="L63">                .map(GroupMember::getGroup)</span>
+<span class="nc" id="L64">                .map(group -&gt; toResponse(group, groupMemberRepository.findByGroupId(group.getId())))</span>
+<span class="nc" id="L65">                .toList();</span>
+    }
+
+    public GroupResponse updateGroup(UUID groupId, UUID currentUserId, GroupRequest request) {
+<span class="nc" id="L69">        Group group = findById(groupId);</span>
+<span class="nc" id="L70">        checkOwner(group, currentUserId);</span>
+<span class="nc" id="L71">        group.setName(request.name());</span>
+<span class="nc" id="L72">        group.setBaseDistanceKm(request.baseDistanceKm());</span>
+<span class="nc" id="L73">        group.setFuelPricePerLiter(request.fuelPricePerLiter());</span>
+<span class="nc" id="L74">        group = groupRepository.save(group);</span>
+<span class="nc" id="L75">        List&lt;GroupMember&gt; members = groupMemberRepository.findByGroupId(groupId);</span>
+<span class="nc" id="L76">        return toResponse(group, members);</span>
+    }
+
+    public GroupResponse addMember(UUID groupId, UUID currentUserId, UUID newUserId) {
+<span class="nc" id="L80">        Group group = findById(groupId);</span>
+<span class="nc" id="L81">        checkOwner(group, currentUserId);</span>
+<span class="nc bnc" id="L82" title="All 2 branches missed.">        if (groupMemberRepository.existsByGroupIdAndUserId(groupId, newUserId)) {</span>
+<span class="nc" id="L83">            throw new IllegalStateException(&quot;Usuário já é membro do grupo&quot;);</span>
+        }
+<span class="nc" id="L85">        var user = userService.findById(newUserId);</span>
+<span class="nc" id="L86">        GroupMember member = new GroupMember();</span>
+<span class="nc" id="L87">        member.setGroup(group);</span>
+<span class="nc" id="L88">        member.setUser(user);</span>
+<span class="nc" id="L89">        member.setRole(MemberRole.MEMBER);</span>
+<span class="nc" id="L90">        groupMemberRepository.save(member);</span>
+<span class="nc" id="L91">        List&lt;GroupMember&gt; members = groupMemberRepository.findByGroupId(groupId);</span>
+<span class="nc" id="L92">        return toResponse(group, members);</span>
+    }
+
+    public void removeMember(UUID groupId, UUID currentUserId, UUID targetUserId) {
+<span class="nc" id="L96">        Group group = findById(groupId);</span>
+<span class="nc" id="L97">        checkOwner(group, currentUserId);</span>
+<span class="nc" id="L98">        groupMemberRepository.findByGroupIdAndUserId(groupId, targetUserId)</span>
+<span class="nc" id="L99">                .ifPresent(groupMemberRepository::delete);</span>
+<span class="nc" id="L100">    }</span>
+
+    public GroupResponse setActiveVehicle(UUID groupId, UUID currentUserId, UUID vehicleId) {
+<span class="nc" id="L103">        Group group = findById(groupId);</span>
+<span class="nc" id="L104">        checkOwner(group, currentUserId);</span>
+<span class="nc" id="L105">        Vehicle vehicle = vehicleService.getActiveVehicleForGroup(vehicleId);</span>
+<span class="nc" id="L106">        group.setActiveVehicle(vehicle);</span>
+<span class="nc" id="L107">        group = groupRepository.save(group);</span>
+<span class="nc" id="L108">        List&lt;GroupMember&gt; members = groupMemberRepository.findByGroupId(groupId);</span>
+<span class="nc" id="L109">        return toResponse(group, members);</span>
+    }
+
+    @Transactional(readOnly = true)
+    public Group findById(UUID groupId) {
+<span class="nc" id="L114">        return groupRepository.findById(groupId)</span>
+<span class="nc" id="L115">                .orElseThrow(() -&gt; new EntityNotFoundException(&quot;Grupo não encontrado: &quot; + groupId));</span>
+    }
+
+    private void checkOwner(Group group, UUID currentUserId) {
+<span class="nc bnc" id="L119" title="All 2 branches missed.">        if (!group.getOwner().getId().equals(currentUserId)) {</span>
+<span class="nc" id="L120">            throw new AccessDeniedException(&quot;Apenas o dono do grupo pode realizar esta operação&quot;);</span>
+        }
+<span class="nc" id="L122">    }</span>
+
+    private GroupResponse toResponse(Group group, List&lt;GroupMember&gt; members) {
+<span class="nc" id="L125">        List&lt;MemberBalanceResponse&gt; memberResponses = members.stream()</span>
+<span class="nc" id="L126">                .map(m -&gt; new MemberBalanceResponse(</span>
+<span class="nc" id="L127">                        m.getUser().getId(),</span>
+<span class="nc" id="L128">                        m.getUser().getName(),</span>
+<span class="nc" id="L129">                        m.getRole(),</span>
+<span class="nc" id="L130">                        m.getBalance()))</span>
+<span class="nc" id="L131">                .toList();</span>
+
+<span class="nc" id="L133">        return new GroupResponse(</span>
+<span class="nc" id="L134">                group.getId(),</span>
+<span class="nc" id="L135">                group.getOwner().getId(),</span>
+<span class="nc" id="L136">                group.getName(),</span>
+<span class="nc bnc" id="L137" title="All 2 branches missed.">                group.getActiveVehicle() != null ? group.getActiveVehicle().getId() : null,</span>
+<span class="nc" id="L138">                group.getBaseDistanceKm(),</span>
+<span class="nc" id="L139">                group.getFuelPricePerLiter(),</span>
+<span class="nc" id="L140">                group.getStatus(),</span>
+<span class="nc" id="L141">                group.getCreatedAt(),</span>
+                memberResponses
+        );
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

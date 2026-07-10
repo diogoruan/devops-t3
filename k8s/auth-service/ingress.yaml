@@ -1,0 +1,21 @@
+# Espelha a rota /auth do api-gateway (nginx.conf) do docker-compose:
+# o path é repassado ao serviço sem reescrita, pois o controller já
+# está mapeado em /auth.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: auth-service-ingress
+  namespace: fuelsplit
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: fuelsplit.local
+      http:
+        paths:
+          - path: /auth
+            pathType: Prefix
+            backend:
+              service:
+                name: auth-service
+                port:
+                  number: 8081

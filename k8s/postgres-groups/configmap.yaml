@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-groups-config
+  namespace: fuelsplit
+data:
+  POSTGRES_DB: groupsdb
+  POSTGRES_USER: groups_user

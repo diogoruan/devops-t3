@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: user-group-service
+  namespace: fuelsplit
+  labels:
+    app: user-group-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: user-group-service
+  template:
+    metadata:
+      labels:
+        app: user-group-service
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /actuator/prometheus
+        prometheus.io/port: "8082"
+    spec:
+      containers:
+        - name: user-group-service
+          image: user-group-service:local
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8082
+          envFrom:
+            - configMapRef:
+                name: user-group-service-config
+            - secretRef:
+                name: user-group-service-secret
+            - secretRef:
+                name: jwt-secret
+            - secretRef:
+                name: rabbitmq-credentials
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8082
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8082
+            initialDelaySeconds: 45
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 150m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi

@@ -1,0 +1,5 @@
+com/caronatracker/usersgroupsservice/listener/TripEventListenerTest.class
+com/caronatracker/usersgroupsservice/service/UserServiceTest.class
+com/caronatracker/usersgroupsservice/service/ExtraExpenseServiceTest.class
+com/caronatracker/usersgroupsservice/service/GroupServiceTest.class
+com/caronatracker/usersgroupsservice/service/VehicleServiceTest.class

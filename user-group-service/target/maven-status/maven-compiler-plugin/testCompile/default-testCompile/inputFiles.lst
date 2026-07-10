@@ -1,0 +1,5 @@
+/app/src/test/java/com/caronatracker/usersgroupsservice/listener/TripEventListenerTest.java
+/app/src/test/java/com/caronatracker/usersgroupsservice/service/ExtraExpenseServiceTest.java
+/app/src/test/java/com/caronatracker/usersgroupsservice/service/GroupServiceTest.java
+/app/src/test/java/com/caronatracker/usersgroupsservice/service/UserServiceTest.java
+/app/src/test/java/com/caronatracker/usersgroupsservice/service/VehicleServiceTest.java

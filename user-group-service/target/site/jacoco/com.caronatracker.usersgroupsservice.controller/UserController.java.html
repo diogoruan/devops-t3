@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UserController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">users-groups-service</a> &gt; <a href="index.source.html" class="el_package">com.caronatracker.usersgroupsservice.controller</a> &gt; <span class="el_source">UserController.java</span></div><h1>UserController.java</h1><pre class="source lang-java linenums">package com.caronatracker.usersgroupsservice.controller;
+
+import com.caronatracker.usersgroupsservice.dto.CnhRequest;
+import com.caronatracker.usersgroupsservice.dto.UserRequest;
+import com.caronatracker.usersgroupsservice.dto.UserResponse;
+import com.caronatracker.usersgroupsservice.service.UserService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
+
+@RestController
+@RequestMapping(&quot;/users&quot;)
+@RequiredArgsConstructor
+@Tag(name = &quot;Usuários&quot;, description = &quot;Gerenciamento de perfis de usuário&quot;)
+public class UserController {
+
+    private final UserService userService;
+
+    @Operation(summary = &quot;Criar perfil de usuário&quot;)
+    @ApiResponses({
+            @ApiResponse(responseCode = &quot;201&quot;, description = &quot;Usuário criado&quot;),
+            @ApiResponse(responseCode = &quot;409&quot;, description = &quot;E-mail já cadastrado&quot;),
+            @ApiResponse(responseCode = &quot;400&quot;, description = &quot;Dados inválidos&quot;)
+    })
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public UserResponse createUser(@RequestBody @Valid UserRequest request) {
+<span class="nc" id="L35">        return userService.createUser(request);</span>
+    }
+
+    @Operation(summary = &quot;Consultar perfil de usuário&quot;)
+    @ApiResponses({
+            @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Usuário encontrado&quot;),
+            @ApiResponse(responseCode = &quot;404&quot;, description = &quot;Usuário não encontrado&quot;)
+    })
+    @GetMapping(&quot;/{id}&quot;)
+    public UserResponse getUser(@PathVariable UUID id) {
+<span class="nc" id="L45">        return userService.getUser(id);</span>
+    }
+
+    @Operation(summary = &quot;Buscar perfil de usuário por e-mail&quot;)
+    @ApiResponses({
+            @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Usuário encontrado&quot;),
+            @ApiResponse(responseCode = &quot;404&quot;, description = &quot;Usuário não encontrado&quot;)
+    })
+    @GetMapping(&quot;/search&quot;)
+    public UserResponse searchUserByEmail(@RequestParam String email) {
+<span class="nc" id="L55">        return userService.getUserByEmail(email);</span>
+    }
+
+    @Operation(summary = &quot;Atualizar dados de perfil&quot;)
+    @ApiResponses({
+            @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Usuário atualizado&quot;),
+            @ApiResponse(responseCode = &quot;404&quot;, description = &quot;Usuário não encontrado&quot;)
+    })
+    @PutMapping(&quot;/{id}&quot;)
+    public UserResponse updateUser(@PathVariable UUID id, @RequestBody @Valid UserRequest request) {
+<span class="nc" id="L65">        return userService.updateUser(id, request);</span>
+    }
+
+    @Operation(summary = &quot;Cadastrar ou atualizar CNH&quot;)
+    @ApiResponses({
+            @ApiResponse(responseCode = &quot;200&quot;, description = &quot;CNH atualizada&quot;),
+            @ApiResponse(responseCode = &quot;400&quot;, description = &quot;Dados da CNH inválidos&quot;),
+            @ApiResponse(responseCode = &quot;404&quot;, description = &quot;Usuário não encontrado&quot;)
+    })
+    @PutMapping(&quot;/{id}/cnh&quot;)
+    public UserResponse updateCnh(@PathVariable UUID id, @RequestBody CnhRequest request) {
+<span class="nc" id="L76">        return userService.updateCnh(id, request);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

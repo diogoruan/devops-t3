@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: user-group-service-config
+  namespace: fuelsplit
+data:
+  SPRING_PROFILES_ACTIVE: dev
+  DB_HOST: postgres-groups
+  DB_PORT: "5432"
+  DB_NAME: groupsdb
+  DB_USER: groups_user
+  RABBITMQ_HOST: rabbitmq

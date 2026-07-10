@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: trip-billing-service-config
+  namespace: fuelsplit
+data:
+  DB_HOST: postgres-trips
+  DB_NAME: tripsdb
+  DB_USER: trips_user
+  RABBITMQ_HOST: rabbitmq

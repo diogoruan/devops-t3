@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>VehicleController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">users-groups-service</a> &gt; <a href="index.source.html" class="el_package">com.caronatracker.usersgroupsservice.controller</a> &gt; <span class="el_source">VehicleController.java</span></div><h1>VehicleController.java</h1><pre class="source lang-java linenums">package com.caronatracker.usersgroupsservice.controller;
+
+import com.caronatracker.usersgroupsservice.dto.VehicleRequest;
+import com.caronatracker.usersgroupsservice.dto.VehicleResponse;
+import com.caronatracker.usersgroupsservice.service.UserService;
+import com.caronatracker.usersgroupsservice.service.VehicleService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+@RestController
+@RequiredArgsConstructor
+@Tag(name = &quot;Veículos&quot;, description = &quot;Gerenciamento de veículos dos usuários&quot;)
+public class VehicleController {
+
+    private final VehicleService vehicleService;
+    private final UserService userService;
+
+    @Operation(summary = &quot;Cadastrar veículo para o usuário&quot;)
+    @ApiResponses({
+            @ApiResponse(responseCode = &quot;201&quot;, description = &quot;Veículo cadastrado&quot;),
+            @ApiResponse(responseCode = &quot;404&quot;, description = &quot;Usuário não encontrado&quot;)
+    })
+    @PostMapping(&quot;/users/{id}/vehicles&quot;)
+    @ResponseStatus(HttpStatus.CREATED)
+    public VehicleResponse createVehicle(@PathVariable UUID id, @RequestBody @Valid VehicleRequest request) {
+<span class="nc" id="L37">        return vehicleService.createVehicle(id, request);</span>
+    }
+
+    @Operation(summary = &quot;Listar veículos do usuário&quot;)
+    @ApiResponses({
+            @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Lista de veículos&quot;),
+            @ApiResponse(responseCode = &quot;404&quot;, description = &quot;Usuário não encontrado&quot;)
+    })
+    @GetMapping(&quot;/users/{id}/vehicles&quot;)
+    public List&lt;VehicleResponse&gt; listVehicles(@PathVariable UUID id) {
+<span class="nc" id="L47">        return vehicleService.listVehicles(id);</span>
+    }
+
+    @Operation(summary = &quot;Atualizar dados do veículo&quot;)
+    @ApiResponses({
+            @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Veículo atualizado&quot;),
+            @ApiResponse(responseCode = &quot;403&quot;, description = &quot;Acesso negado&quot;),
+            @ApiResponse(responseCode = &quot;404&quot;, description = &quot;Veículo não encontrado&quot;)
+    })
+    @PutMapping(&quot;/vehicles/{id}&quot;)
+    public VehicleResponse updateVehicle(@PathVariable UUID id, @RequestBody @Valid VehicleRequest request) {
+<span class="nc" id="L58">        UUID currentUserId = getCurrentUserId();</span>
+<span class="nc" id="L59">        return vehicleService.updateVehicle(id, currentUserId, request);</span>
+    }
+
+    @Operation(summary = &quot;Ativar ou desativar veículo&quot;)
+    @ApiResponses({
+            @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Status atualizado&quot;),
+            @ApiResponse(responseCode = &quot;403&quot;, description = &quot;Acesso negado&quot;),
+            @ApiResponse(responseCode = &quot;404&quot;, description = &quot;Veículo não encontrado&quot;)
+    })
+    @PatchMapping(&quot;/vehicles/{id}/status&quot;)
+    public VehicleResponse setVehicleStatus(@PathVariable UUID id, @RequestBody Map&lt;String, Boolean&gt; body) {
+<span class="nc" id="L70">        boolean active = Boolean.TRUE.equals(body.get(&quot;active&quot;));</span>
+<span class="nc" id="L71">        UUID currentUserId = getCurrentUserId();</span>
+<span class="nc" id="L72">        return vehicleService.setVehicleStatus(id, currentUserId, active);</span>
+    }
+
+    private UUID getCurrentUserId() {
+<span class="nc" id="L76">        String email = SecurityContextHolder.getContext().getAuthentication().getName();</span>
+<span class="nc" id="L77">        return userService.findByEmail(email).getId();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

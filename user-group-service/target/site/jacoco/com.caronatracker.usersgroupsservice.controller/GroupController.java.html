@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GroupController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">users-groups-service</a> &gt; <a href="index.source.html" class="el_package">com.caronatracker.usersgroupsservice.controller</a> &gt; <span class="el_source">GroupController.java</span></div><h1>GroupController.java</h1><pre class="source lang-java linenums">package com.caronatracker.usersgroupsservice.controller;
+
+import com.caronatracker.usersgroupsservice.dto.AddMemberRequest;
+import com.caronatracker.usersgroupsservice.dto.GroupRequest;
+import com.caronatracker.usersgroupsservice.dto.GroupResponse;
+import com.caronatracker.usersgroupsservice.service.GroupService;
+import com.caronatracker.usersgroupsservice.service.UserService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+@RestController
+@RequestMapping(&quot;/groups&quot;)
+@RequiredArgsConstructor
+@Tag(name = &quot;Grupos&quot;, description = &quot;Gerenciamento de grupos de rotina&quot;)
+public class GroupController {
+
+    private final GroupService groupService;
+    private final UserService userService;
+
+    @Operation(summary = &quot;Criar grupo&quot;)
+    @ApiResponses({
+            @ApiResponse(responseCode = &quot;201&quot;, description = &quot;Grupo criado&quot;),
+            @ApiResponse(responseCode = &quot;400&quot;, description = &quot;Dados inválidos&quot;)
+    })
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public GroupResponse createGroup(@RequestBody @Valid GroupRequest request) {
+<span class="nc" id="L39">        UUID currentUserId = getCurrentUserId();</span>
+<span class="nc" id="L40">        return groupService.createGroup(currentUserId, request);</span>
+    }
+
+    @Operation(summary = &quot;Listar grupos do usuário autenticado&quot;)
+    @ApiResponses({
+            @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Grupos retornados&quot;)
+    })
+    @GetMapping
+    public List&lt;GroupResponse&gt; listMyGroups() {
+<span class="nc" id="L49">        UUID currentUserId = getCurrentUserId();</span>
+<span class="nc" id="L50">        return groupService.getGroupsForUser(currentUserId);</span>
+    }
+
+    @Operation(summary = &quot;Consultar grupo com membros e saldos&quot;)
+    @ApiResponses({
+            @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Grupo encontrado&quot;),
+            @ApiResponse(responseCode = &quot;403&quot;, description = &quot;Acesso negado&quot;),
+            @ApiResponse(responseCode = &quot;404&quot;, description = &quot;Grupo não encontrado&quot;)
+    })
+    @GetMapping(&quot;/{id}&quot;)
+    public GroupResponse getGroup(@PathVariable UUID id) {
+<span class="nc" id="L61">        UUID currentUserId = getCurrentUserId();</span>
+<span class="nc" id="L62">        return groupService.getGroup(id, currentUserId);</span>
+    }
+
+    @Operation(summary = &quot;Atualizar parâmetros do grupo&quot;)
+    @ApiResponses({
+            @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Grupo atualizado&quot;),
+            @ApiResponse(responseCode = &quot;403&quot;, description = &quot;Acesso negado&quot;),
+            @ApiResponse(responseCode = &quot;404&quot;, description = &quot;Grupo não encontrado&quot;)
+    })
+    @PutMapping(&quot;/{id}&quot;)
+    public GroupResponse updateGroup(@PathVariable UUID id, @RequestBody @Valid GroupRequest request) {
+<span class="nc" id="L73">        UUID currentUserId = getCurrentUserId();</span>
+<span class="nc" id="L74">        return groupService.updateGroup(id, currentUserId, request);</span>
+    }
+
+    @Operation(summary = &quot;Adicionar membro ao grupo&quot;)
+    @ApiResponses({
+            @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Membro adicionado&quot;),
+            @ApiResponse(responseCode = &quot;403&quot;, description = &quot;Acesso negado&quot;),
+            @ApiResponse(responseCode = &quot;409&quot;, description = &quot;Usuário já é membro do grupo&quot;)
+    })
+    @PostMapping(&quot;/{id}/members&quot;)
+    public GroupResponse addMember(@PathVariable UUID id, @RequestBody @Valid AddMemberRequest request) {
+<span class="nc" id="L85">        UUID currentUserId = getCurrentUserId();</span>
+<span class="nc" id="L86">        return groupService.addMember(id, currentUserId, request.userId());</span>
+    }
+
+    @Operation(summary = &quot;Remover membro do grupo&quot;)
+    @ApiResponses({
+            @ApiResponse(responseCode = &quot;204&quot;, description = &quot;Membro removido&quot;),
+            @ApiResponse(responseCode = &quot;403&quot;, description = &quot;Acesso negado&quot;),
+            @ApiResponse(responseCode = &quot;404&quot;, description = &quot;Grupo não encontrado&quot;)
+    })
+    @DeleteMapping(&quot;/{id}/members/{userId}&quot;)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeMember(@PathVariable UUID id, @PathVariable UUID userId) {
+<span class="nc" id="L98">        UUID currentUserId = getCurrentUserId();</span>
+<span class="nc" id="L99">        groupService.removeMember(id, currentUserId, userId);</span>
+<span class="nc" id="L100">    }</span>
+
+    @Operation(summary = &quot;Definir veículo ativo do grupo&quot;)
+    @ApiResponses({
+            @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Veículo ativo definido&quot;),
+            @ApiResponse(responseCode = &quot;400&quot;, description = &quot;Veículo inativo&quot;),
+            @ApiResponse(responseCode = &quot;403&quot;, description = &quot;Acesso negado&quot;),
+            @ApiResponse(responseCode = &quot;404&quot;, description = &quot;Grupo ou veículo não encontrado&quot;)
+    })
+    @PutMapping(&quot;/{id}/vehicle&quot;)
+    public GroupResponse setActiveVehicle(@PathVariable UUID id, @RequestBody Map&lt;String, UUID&gt; body) {
+<span class="nc" id="L111">        UUID vehicleId = body.get(&quot;vehicleId&quot;);</span>
+<span class="nc" id="L112">        UUID currentUserId = getCurrentUserId();</span>
+<span class="nc" id="L113">        return groupService.setActiveVehicle(id, currentUserId, vehicleId);</span>
+    }
+
+    private UUID getCurrentUserId() {
+<span class="nc" id="L117">        String email = SecurityContextHolder.getContext().getAuthentication().getName();</span>
+<span class="nc" id="L118">        return userService.findByEmail(email).getId();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

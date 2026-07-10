@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ExtraExpenseService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">users-groups-service</a> &gt; <a href="index.source.html" class="el_package">com.caronatracker.usersgroupsservice.service</a> &gt; <span class="el_source">ExtraExpenseService.java</span></div><h1>ExtraExpenseService.java</h1><pre class="source lang-java linenums">package com.caronatracker.usersgroupsservice.service;
+
+import com.caronatracker.usersgroupsservice.dto.ExtraExpenseRequest;
+import com.caronatracker.usersgroupsservice.dto.ExtraExpenseResponse;
+import com.caronatracker.usersgroupsservice.entity.*;
+import com.caronatracker.usersgroupsservice.exception.AccessDeniedException;
+import com.caronatracker.usersgroupsservice.repository.ExtraExpenseParticipantRepository;
+import com.caronatracker.usersgroupsservice.repository.ExtraExpenseRepository;
+import com.caronatracker.usersgroupsservice.repository.GroupMemberRepository;
+import com.caronatracker.usersgroupsservice.repository.GroupRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.List;
+import java.util.UUID;
+
+import com.caronatracker.usersgroupsservice.exception.EntityNotFoundException;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class ExtraExpenseService {
+
+    private final ExtraExpenseRepository extraExpenseRepository;
+    private final ExtraExpenseParticipantRepository participantRepository;
+    private final GroupRepository groupRepository;
+    private final GroupMemberRepository groupMemberRepository;
+    private final UserService userService;
+
+    public ExtraExpenseResponse createExpense(UUID groupId, UUID currentUserId, ExtraExpenseRequest request) {
+<span class="nc" id="L34">        Group group = groupRepository.findById(groupId)</span>
+<span class="nc" id="L35">                .orElseThrow(() -&gt; new EntityNotFoundException(&quot;Grupo não encontrado: &quot; + groupId));</span>
+
+<span class="nc bnc" id="L37" title="All 2 branches missed.">        if (!group.getOwner().getId().equals(currentUserId)) {</span>
+<span class="nc" id="L38">            throw new AccessDeniedException(&quot;Apenas o dono do grupo pode lançar despesas extras&quot;);</span>
+        }
+
+<span class="nc" id="L41">        ExtraExpense expense = new ExtraExpense();</span>
+<span class="nc" id="L42">        expense.setGroup(group);</span>
+<span class="nc" id="L43">        expense.setCreatedByUser(userService.findById(currentUserId));</span>
+<span class="nc" id="L44">        expense.setDescription(request.description());</span>
+<span class="nc" id="L45">        expense.setTotalAmount(request.totalAmount());</span>
+<span class="nc" id="L46">        expense.setSplitType(request.splitType());</span>
+<span class="nc" id="L47">        expense.setExpenseDate(request.expenseDate());</span>
+<span class="nc" id="L48">        expense = extraExpenseRepository.save(expense);</span>
+
+        List&lt;ExtraExpenseParticipant&gt; participants;
+
+<span class="nc bnc" id="L52" title="All 2 branches missed.">        if (request.splitType() == SplitType.EQUAL) {</span>
+<span class="nc" id="L53">            List&lt;GroupMember&gt; members = groupMemberRepository.findByGroupId(groupId);</span>
+<span class="nc" id="L54">            BigDecimal amountOwed = request.totalAmount()</span>
+<span class="nc" id="L55">                    .divide(BigDecimal.valueOf(members.size()), 2, RoundingMode.HALF_UP);</span>
+<span class="nc" id="L56">            final ExtraExpense savedExpense = expense;</span>
+<span class="nc" id="L57">            participants = members.stream()</span>
+<span class="nc" id="L58">                    .map(m -&gt; {</span>
+<span class="nc" id="L59">                        ExtraExpenseParticipant p = new ExtraExpenseParticipant();</span>
+<span class="nc" id="L60">                        p.setExpense(savedExpense);</span>
+<span class="nc" id="L61">                        p.setUser(m.getUser());</span>
+<span class="nc" id="L62">                        p.setAmountOwed(amountOwed);</span>
+<span class="nc" id="L63">                        return p;</span>
+                    })
+<span class="nc" id="L65">                    .toList();</span>
+<span class="nc" id="L66">        } else {</span>
+<span class="nc bnc" id="L67" title="All 4 branches missed.">            if (request.participants() == null || request.participants().isEmpty()) {</span>
+<span class="nc" id="L68">                throw new IllegalArgumentException(&quot;Participantes são obrigatórios para divisão CUSTOM&quot;);</span>
+            }
+<span class="nc" id="L70">            BigDecimal sum = request.participants().stream()</span>
+<span class="nc" id="L71">                    .map(ExtraExpenseRequest.ParticipantRequest::amountOwed)</span>
+<span class="nc" id="L72">                    .reduce(BigDecimal.ZERO, BigDecimal::add);</span>
+<span class="nc bnc" id="L73" title="All 2 branches missed.">            if (sum.subtract(request.totalAmount()).abs().compareTo(new BigDecimal(&quot;0.01&quot;)) &gt; 0) {</span>
+<span class="nc" id="L74">                throw new IllegalArgumentException(</span>
+                        &quot;Soma dos valores dos participantes não corresponde ao valor total da despesa&quot;);
+            }
+<span class="nc" id="L77">            final ExtraExpense savedExpense = expense;</span>
+<span class="nc" id="L78">            participants = request.participants().stream()</span>
+<span class="nc" id="L79">                    .map(p -&gt; {</span>
+<span class="nc" id="L80">                        ExtraExpenseParticipant ep = new ExtraExpenseParticipant();</span>
+<span class="nc" id="L81">                        ep.setExpense(savedExpense);</span>
+<span class="nc" id="L82">                        ep.setUser(userService.findById(p.userId()));</span>
+<span class="nc" id="L83">                        ep.setAmountOwed(p.amountOwed());</span>
+<span class="nc" id="L84">                        return ep;</span>
+                    })
+<span class="nc" id="L86">                    .toList();</span>
+        }
+
+<span class="nc" id="L89">        participantRepository.saveAll(participants);</span>
+<span class="nc" id="L90">        return toResponse(expense, participants);</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;ExtraExpenseResponse&gt; listExpenses(UUID groupId) {
+<span class="nc" id="L95">        return extraExpenseRepository.findByGroupId(groupId).stream()</span>
+<span class="nc" id="L96">                .map(expense -&gt; {</span>
+<span class="nc" id="L97">                    List&lt;ExtraExpenseParticipant&gt; parts = participantRepository.findByExpenseId(expense.getId());</span>
+<span class="nc" id="L98">                    return toResponse(expense, parts);</span>
+                })
+<span class="nc" id="L100">                .toList();</span>
+    }
+
+    private ExtraExpenseResponse toResponse(ExtraExpense expense, List&lt;ExtraExpenseParticipant&gt; participants) {
+<span class="nc" id="L104">        List&lt;ExtraExpenseResponse.ParticipantResponse&gt; participantResponses = participants.stream()</span>
+<span class="nc" id="L105">                .map(p -&gt; new ExtraExpenseResponse.ParticipantResponse(p.getUser().getId(), p.getAmountOwed()))</span>
+<span class="nc" id="L106">                .toList();</span>
+
+<span class="nc" id="L108">        return new ExtraExpenseResponse(</span>
+<span class="nc" id="L109">                expense.getId(),</span>
+<span class="nc" id="L110">                expense.getGroup().getId(),</span>
+<span class="nc" id="L111">                expense.getCreatedByUser().getId(),</span>
+<span class="nc" id="L112">                expense.getDescription(),</span>
+<span class="nc" id="L113">                expense.getTotalAmount(),</span>
+<span class="nc" id="L114">                expense.getSplitType(),</span>
+<span class="nc" id="L115">                expense.getExpenseDate(),</span>
+<span class="nc" id="L116">                expense.getCreatedAt(),</span>
+                participantResponses
+        );
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

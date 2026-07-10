@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GroupResponse.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">users-groups-service</a> &gt; <a href="index.source.html" class="el_package">com.caronatracker.usersgroupsservice.dto</a> &gt; <span class="el_source">GroupResponse.java</span></div><h1>GroupResponse.java</h1><pre class="source lang-java linenums">package com.caronatracker.usersgroupsservice.dto;
+
+import com.caronatracker.usersgroupsservice.entity.GroupStatus;
+import io.swagger.v3.oas.annotations.media.Schema;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+<span class="nc" id="L11">public record GroupResponse(</span>
+        @Schema(description = &quot;ID do grupo&quot;) UUID id,
+        @Schema(description = &quot;ID do dono&quot;) UUID ownerId,
+        @Schema(description = &quot;Nome do grupo&quot;) String name,
+        @Schema(description = &quot;ID do veículo ativo&quot;) UUID activeVehicleId,
+        @Schema(description = &quot;Distância base em km&quot;) BigDecimal baseDistanceKm,
+        @Schema(description = &quot;Preço do litro de combustível&quot;) BigDecimal fuelPricePerLiter,
+        @Schema(description = &quot;Status do grupo&quot;) GroupStatus status,
+        @Schema(description = &quot;Data de criação&quot;) Instant createdAt,
+        @Schema(description = &quot;Membros do grupo com saldos&quot;) List&lt;MemberBalanceResponse&gt; members
+) {
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: auth-service-config
+  namespace: fuelsplit
+data:
+  DB_HOST: postgres-auth
+  DB_NAME: authdb
+  DB_USER: auth_user

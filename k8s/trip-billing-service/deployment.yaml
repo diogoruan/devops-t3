@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: trip-billing-service
+  namespace: fuelsplit
+  labels:
+    app: trip-billing-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: trip-billing-service
+  template:
+    metadata:
+      labels:
+        app: trip-billing-service
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /actuator/prometheus
+        prometheus.io/port: "8083"
+    spec:
+      containers:
+        - name: trip-billing-service
+          image: trip-billing-service:local
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8083
+          envFrom:
+            - configMapRef:
+                name: trip-billing-service-config
+            - secretRef:
+                name: trip-billing-service-secret
+            - secretRef:
+                name: rabbitmq-credentials
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8083
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8083
+            initialDelaySeconds: 45
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 150m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi

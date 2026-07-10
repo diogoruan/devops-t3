@@ -1,0 +1,27 @@
+# Espelha as rotas /users e /groups do api-gateway (nginx.conf), que
+# apontam para o mesmo microsserviço.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: user-group-service-ingress
+  namespace: fuelsplit
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: fuelsplit.local
+      http:
+        paths:
+          - path: /users
+            pathType: Prefix
+            backend:
+              service:
+                name: user-group-service
+                port:
+                  number: 8082
+          - path: /groups
+            pathType: Prefix
+            backend:
+              service:
+                name: user-group-service
+                port:
+                  number: 8082
