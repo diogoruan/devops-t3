@@ -37,15 +37,19 @@ spec:
                   name: rabbitmq-credentials
                   key: RABBITMQ_PASS
           readinessProbe:
-            exec:
-              command: ["rabbitmq-diagnostics", "check_port_connectivity"]
-            initialDelaySeconds: 15
+            tcpSocket:
+              port: 5672
+            initialDelaySeconds: 20
             periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 5
           livenessProbe:
-            exec:
-              command: ["rabbitmq-diagnostics", "check_port_connectivity"]
-            initialDelaySeconds: 30
+            tcpSocket:
+              port: 5672
+            initialDelaySeconds: 40
             periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 5
           resources:
             requests:
               cpu: 100m

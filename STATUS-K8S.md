@@ -1,30 +1,34 @@
 # Status — Trabalho Prático 3 (Kubernetes)
 
-Este arquivo resume o que já foi feito para a migração do projeto para Kubernetes,
-o que ainda falta e os próximos passos para deixar tudo pronto para a avaliação.
+Este arquivo resume o que foi feito para a migração do projeto para Kubernetes.
 Instruções de execução completas e detalhadas estão em [`k8s/README.md`](./k8s/README.md).
 
-## 1. O que já foi feito
+**Status: cluster validado de ponta a ponta no Minikube. Tudo funcional.**
+
+## 1. O que foi feito
 
 ### 1.1 Ajustes no código das aplicações
 
 - **`auth-service`** e **`trip-billing-service`**: adicionadas as dependências
   `spring-boot-starter-actuator` e `micrometer-registry-prometheus` (nos `pom.xml`),
   além do bloco `management:` nos `application.yml/yaml` expondo
-  `/actuator/health` e `/actuator/prometheus`. Antes disso, o `prometheus.yml`
-  original já tentava coletar métricas desses dois serviços, mas eles não tinham
-  a dependência — ou seja, o scrape nunca funcionava de fato.
-- **`auth-service`**: o `jwt.secret` estava hardcoded no `application.yaml`; foi
-  parametrizado para `${JWT_SECRET:...}`, igual já era feito no `user-group-service`.
-- **`trip-billing-service`**: `RABBITMQ_USER`/`RABBITMQ_PASS` estavam hardcoded
-  como `guest`/`guest`; foram parametrizados via variável de ambiente.
-- Validado: os dois serviços alterados compilam (`./mvnw compile`) e as imagens
-  Docker (`auth-service:local`, `trip-billing-service:local`) foram buildadas
-  com sucesso localmente para confirmar que o `Dockerfile` continua funcionando.
+  `/actuator/health` e `/actuator/prometheus`.
+- **`auth-service`**: `jwt.secret` parametrizado para `${JWT_SECRET:...}`, igual já
+  era feito no `user-group-service`.
+- **`trip-billing-service`**: `RABBITMQ_USER`/`RABBITMQ_PASS` parametrizados via
+  variável de ambiente (antes hardcoded `guest`/`guest`).
+- **`auth-service`** e **`user-group-service`**: o Spring Security bloqueava
+  `/actuator/**` (só liberava rotas específicas de auth/swagger, o resto exigia
+  token) — isso travava os pods desses 2 serviços em `0/1 Ready` para sempre, porque
+  os probes de liveness/readiness do k8s e o scrape do Prometheus batem justamente em
+  `/actuator/health` e `/actuator/prometheus` sem token. Corrigido adicionando
+  `/actuator/**` ao `permitAll()` em ambos os `SecurityConfig.java`.
+- Validado: os serviços alterados compilam (`./mvnw compile`) e as imagens Docker
+  foram buildadas com sucesso dentro do daemon Docker do Minikube.
 
 ### 1.2 Diretório `k8s/` (43 manifests)
 
-Criado do zero, cobrindo os 3 microsserviços + toda a infraestrutura de apoio:
+Cobre os 3 microsserviços + toda a infraestrutura de apoio:
 
 ```
 k8s/
@@ -55,68 +59,71 @@ Pontos de destaque:
   existiam no `nginx.conf` do docker-compose (`/auth`, `/users`, `/groups`, `/trips`).
 - **Observabilidade**: Prometheus configurado com `kubernetes_sd_configs` (RBAC
   próprio) para descobrir automaticamente todos os pods dos microsserviços via
-  annotations `prometheus.io/scrape`, em vez de targets fixos — assim ele enxerga
-  as 2 réplicas de cada serviço sem configuração manual. Grafana já vem com o
+  annotations `prometheus.io/scrape`, em vez de targets fixos. Grafana já vem com o
   datasource do Prometheus provisionado automaticamente.
+- **Probes**: `livenessProbe`/`readinessProbe` dos 3 microsserviços apontam para
+  `/actuator/health/liveness` e `/actuator/health/readiness` (grupos de health
+  separados do Spring Boot Actuator) em vez do `/actuator/health` agregado — evita
+  que um soluço passageiro do RabbitMQ/Postgres derrube o liveness probe e reinicie
+  em cascata processos Java que estavam saudáveis. O probe do RabbitMQ usa
+  `tcpSocket` na porta 5672 em vez de `exec rabbitmq-diagnostics` (mais leve, evita
+  timeouts sob contenção de CPU).
 
-### 1.3 Validações já realizadas (sem cluster)
+### 1.3 Validação em cluster real (Minikube, Windows + Docker Desktop)
 
-- Todos os 43 YAMLs foram parseados com sucesso (`yaml.safe_load_all`), sem erros
-  de sintaxe.
-- `docker compose config` no `docker-compose.yml` original continua válido.
-- `./mvnw compile` roda limpo no `auth-service` e `trip-billing-service` com as
-  novas dependências.
-- `docker build` das imagens `auth-service:local` e `trip-billing-service:local`
-  concluído com sucesso (confirma que o `Dockerfile` gera a imagem final
-  corretamente com as mudanças).
+- `minikube start --driver=docker --cpus=8 --memory=7000` + `minikube addons enable
+  ingress`.
+- As 3 imagens (`auth-service:local`, `user-group-service:local`,
+  `trip-billing-service:local`) buildadas dentro do daemon Docker do Minikube.
+- `kubectl apply -f k8s/namespace.yaml` + `kubectl apply -R -f k8s/`.
+- **Resultado**: 12/12 pods `Running`/`Ready` (`0` restarts após estabilização) —
+  3 Postgres, RabbitMQ, Prometheus, Grafana, e 2 réplicas de cada um dos 3
+  microsserviços (`kubectl get deployments -n fuelsplit` mostra `2/2` para os 3).
+- **API via Ingress** (port-forward do `ingress-nginx-controller` + header `Host:
+  fuelsplit.local`): `POST /auth/register`, `POST /auth/login`, `POST /users`,
+  `GET /users/search`, `GET /groups`, `GET /trips` — todos responderam corretamente,
+  incluindo validação do JWT emitido pelo `auth-service` e aceito pelo
+  `user-group-service` (segredo compartilhado via `k8s/shared/jwt-secret.yaml`).
+- **Prometheus** (`Status > Targets`): 6/6 targets `up` — 2 réplicas de cada um dos
+  3 microsserviços, descobertas automaticamente via `kubernetes_sd_configs`.
+- **Grafana**: datasource "Prometheus" provisionado automaticamente e com healthcheck
+  `OK` (`Successfully queried the Prometheus API`). Dashboard "FuelSplit — Visão
+  Geral" também provisionado como código (`k8s/monitoring/grafana/configmap-dashboards.yaml`),
+  com 6 painéis (réplicas ativas por serviço, requisições/s, latência p99, memória
+  JVM, erros 5xx, uptime) — carrega sozinho ao subir o Grafana, sem intervenção
+  manual. Confirmado com dados reais: painel de réplicas retorna `2` para os 3
+  microsserviços.
+- **Fluxo de negócio completo testado via API**: registro → login → criação de
+  perfil → criação de grupo → registro de viagem (`trip`), com o cálculo de custo
+  (distância ÷ consumo × preço do combustível) dividido entre participantes
+  funcionando corretamente. Dados conferidos direto nos 3 bancos Postgres via
+  `kubectl exec ... psql`.
 
-## 2. O que falta
+### 1.4 Nota sobre CPU no Minikube
 
-**Tudo que exige um cluster Kubernetes rodando de verdade.** O ambiente onde esse
-trabalho foi feito não tem Minikube instalado, então nada abaixo foi executado
-ainda — só preparado:
+Com poucas CPUs alocadas ao Minikube (testado inicialmente com `--cpus=4`), o
+cluster inteiro (incluindo Postgres e RabbitMQ, que não tinham relação nenhuma com
+os probes ajustados) entrava em restart-loop por contenção de CPU — os processos
+Java/Erlang não conseguiam terminar de inicializar dentro da janela dos probes
+antes de serem mortos. Subir para `--cpus=8` (numa máquina com 16 threads
+disponíveis) resolveu por completo, junto com a separação liveness/readiness citada
+acima. Se for rodar em uma máquina mais limitada, aumente os `initialDelaySeconds`/
+`failureThreshold` dos probes proporcionalmente.
 
-- [ ] Instalar/iniciar o Minikube na sua máquina
-- [ ] Buildar as 3 imagens (`auth-service`, `user-group-service`,
-      `trip-billing-service`) **dentro do daemon Docker do Minikube**
-      (os builds já feitos foram no Docker local, não valem para o cluster)
-- [ ] Aplicar os manifests (`kubectl apply -f k8s/namespace.yaml` seguido de
-      `kubectl apply -R -f k8s/`)
-- [ ] Confirmar que todos os pods sobem e ficam `Running`/`Ready`
-      (bancos, RabbitMQ, os 3 microsserviços com 2 réplicas cada, Prometheus,
-      Grafana)
-- [ ] Testar a aplicação de ponta a ponta através do Ingress (registro/login via
-      `/auth`, criação de grupo via `/groups`, etc.) para confirmar que a
-      migração não quebrou nenhum fluxo
-- [ ] Confirmar no Prometheus (`Status > Targets`) que os serviços aparecem
-      `UP`, incluindo as duas réplicas de cada
-- [ ] Confirmar no Grafana que o datasource Prometheus está funcionando e que dá
-      para consultar as métricas coletadas
-- [ ] Capturar evidências (prints/output de `kubectl get pods -o wide`) para o
-      entregável, mostrando múltiplos pods em execução por serviço
+## 2. Itens conhecidos, fora de escopo
 
-## 3. Próximos passos (ordem sugerida)
+- **RabbitMQ sem PVC**: dados perdidos em restart do pod. Aceitável para este
+  trabalho acadêmico (sem estado de fila crítico).
+- **Sem init-container** esperando Postgres/RabbitMQ: os microsserviços podem
+  reiniciar 1-2 vezes nos primeiros minutos até as dependências ficarem prontas.
+  Autorresolve.
+- **CI/CD**: fora de escopo desta entrega — o enunciado não lista isso como
+  entregável obrigatório e não havia pipeline pré-existente no repositório.
+- **Token do SonarQube hardcoded** em `trip-billing-service/pom.xml`: não
+  relacionado à migração para k8s, sinalizado mas não removido (recomenda-se
+  rotacionar o token, já que pode estar exposto no histórico do git).
 
-1. `minikube start --cpus=4 --memory=6144`
-2. `minikube addons enable ingress`
-3. `eval $(minikube docker-env)` e buildar as 3 imagens:
-   ```bash
-   docker build -t auth-service:local ./auth-service
-   docker build -t user-group-service:local ./user-group-service
-   docker build -t trip-billing-service:local ./trip-billing-service
-   ```
-4. `kubectl apply -f k8s/namespace.yaml`
-5. `kubectl apply -R -f k8s/`
-6. `kubectl get pods -n fuelsplit --watch` até tudo ficar `Running`
-7. Configurar `/etc/hosts` (ou `minikube tunnel`) para acessar `fuelsplit.local`
-   e testar as rotas da API
-8. `kubectl port-forward -n fuelsplit svc/prometheus 9090:9090` e
-   `svc/grafana 3000:3000` para conferir a observabilidade
-9. Rodar `kubectl scale deployment <nome> -n fuelsplit --replicas=3` em algum
-   serviço como demonstração extra de escalabilidade (opcional, mas reforça a
-   evidência pedida no item 4.2 do enunciado)
-10. Coletar as evidências (prints) para o relatório/entrega
+## 3. Para reproduzir
 
-Se algum passo der erro, colar o output aqui para diagnóstico — o setup foi
-todo escrito e validado estaticamente, mas só a execução real no cluster vai
-confirmar que está 100% funcional.
+Ver [`k8s/README.md`](./k8s/README.md), com instruções completas em PowerShell
+(Windows) e notas para bash (macOS/Linux).
